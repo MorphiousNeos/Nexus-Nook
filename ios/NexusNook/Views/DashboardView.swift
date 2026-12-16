@@ -100,7 +100,7 @@ struct DashboardView: View {
     private var shipsSection: some View {
         Section("My Ships (\(model.ships.count))") {
             if model.ships.isEmpty {
-                Text("No ships").foregroundStyle(.secondary)
+                Text("No ships yet. Add yours in Nexus Nook's Fleet section.").foregroundStyle(.secondary)
             } else {
                 ForEach(model.ships) { ShipRow(ship: $0) }
             }

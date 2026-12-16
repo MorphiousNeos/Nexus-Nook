@@ -120,7 +120,7 @@ fun DashboardScreen(
             if (ui.ships.isEmpty()) {
                 item {
                     Text(
-                        "No ships yet. Connect your RSI account to import them.",
+                        "No ships yet. Add yours in Nexus Nook's Fleet section; nothing is imported from RSI.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

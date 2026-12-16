@@ -26,15 +26,18 @@ Errors: `401` invalid credentials.
 > See [`COMPLIANCE.md`](COMPLIANCE.md).
 
 ### POST `/api/rsi/connect`
-Body: `{ "rsiHandle" }` — the public citizen handle (mock data in dev)
-→ `200 { "success": true, "message", "data": { "handle", "organization", "shipsImported" } }`
-Errors: `400` missing/blank handle.
+Body: `{ "rsiHandle" }` — the public citizen handle (letters, digits, `-`, `_`; 3–60 chars)
+→ `200 { "success": true, "message", "data": { "handle", "organization": "", "shipsImported": 0 } }`
+Only the handle is stored. Nothing is fetched from RSI: no ships or organization are imported (`rsi_organization` stays `null`). Users add ships themselves.
+Errors: `400` missing, blank or malformed handle.
 
 ### POST `/api/rsi/sync`
+Marks the linked handle as checked (`last_rsi_sync`). Imports nothing.
 → `200 { "success": true, "message", "timestamp" }`
 Errors: `400` RSI account not connected.
 
 ### GET `/api/ships`
+Ships the user added themselves; empty until they add one.
 → `200 { "ships": [ { "id", "name", "manufacturer", "type", "cargo", "crew", "speed", "price", "pledge", "status", "location", "insurance" } ] }`
 
 ## User data (auth required)

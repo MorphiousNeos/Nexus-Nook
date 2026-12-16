@@ -1,6 +1,6 @@
 // =============================================================================
 // NEXUS NOOK BACKEND - PRODUCTION API SERVER
-// Star Citizen Companion App backend with RSI integration (mock)
+// Star Citizen Companion App backend (links a public RSI handle; no RSI scraping)
 // =============================================================================
 
 const express = require('express');
@@ -111,74 +111,29 @@ const authenticateToken = (req, res, next) => {
 // a user's RSI password or log into their account on their behalf — doing so
 // breaches RSI's Terms of Service and is an unacceptable security risk.
 //
-// The implementation below is a MOCK for development. A production build must
-// source only publicly-available data through a ToS-compliant community API
-// (see docs/COMPLIANCE.md) and prominently mark the app as unofficial / not
-// affiliated with Cloud Imperium Games.
+// Nothing here fetches from RSI. Linking a handle only stores the public name
+// the user typed; no ships, organization or balance are imported. Users add
+// their own ships in the Fleet section. A future integration may read public data
+// only through a ToS-compliant community API (see docs/COMPLIANCE.md).
+//
+// RSI handles are letters, digits, "-" and "_".
+const RSI_HANDLE_RE = /^[A-Za-z0-9_-]{3,60}$/;
+
 class RSIApiClient {
-  constructor() {
-    this.baseUrl = 'https://robertsspaceindustries.com';
-    this.sessionCache = new Map();
-  }
-
-  // Looks up public data for a citizen handle. No credentials involved.
+  // Validates a public citizen handle. Imports nothing and makes no request.
   async lookupPublicProfile(handle) {
-    try {
-      console.log('Looking up public RSI handle (mock):', handle);
-
-      // Mock response for development.
-      return {
-        handle,
-        organization: 'Nexus Vanguard',
-        uec: 750000,
-        ships: [
-          {
-            id: 'avenger_titan',
-            name: 'Aegis Avenger Titan',
-            manufacturer: 'Aegis Dynamics',
-            type: 'Light Fighter',
-            cargo: 8,
-            crew: 1,
-            speed: 220,
-            price: 785000,
-            pledge: true,
-            status: 'Ready',
-            location: 'Port Olisar',
-            insurance: 'Active',
-          },
-        ],
-        inventory: [],
-      };
-    } catch (error) {
-      console.error('RSI lookup error:', error);
-      throw new Error('Failed to look up RSI handle');
+    if (!RSI_HANDLE_RE.test(handle)) {
+      const err = new Error('That does not look like an RSI handle (letters, numbers, - and _ only).');
+      err.status = 400;
+      throw err;
     }
-  }
-
-  async fetchProfile(token) {
-    const cacheKey = `rsi:profile:${token}`;
-    const cached = await redis.get(cacheKey).catch(() => null);
-    if (cached) {
-      return JSON.parse(cached);
-    }
-    return {};
-  }
-
-  async fetchHangar(handle) {
-    const cacheKey = `rsi:hangar:${handle}`;
-    const cached = await redis.get(cacheKey).catch(() => null);
-    if (cached) {
-      return JSON.parse(cached);
-    }
-    return [];
-  }
-
-  async syncUserData(handle) {
-    const [profile, ships] = await Promise.all([
-      this.fetchProfile(handle),
-      this.fetchHangar(handle),
-    ]);
-    return { profile, ships };
+    return {
+      handle,
+      // Unknown: we do not read the user's org from RSI. Empty string keeps the
+      // response shape the iOS app decodes; the database stores NULL.
+      organization: '',
+      ships: [],
+    };
   }
 }
 
@@ -467,38 +422,33 @@ app.post('/api/rsi/connect', authenticateToken, async (req, res) => {
 
     const rsiData = await rsiClient.lookupPublicProfile(rsiHandle.trim());
 
+    // Only the public handle is stored. Organization stays unknown (NULL) and
+    // no ships are imported: users add their own in the Fleet section.
     await pool.query(
       `UPDATE users
        SET rsi_connected = true,
            rsi_handle = $1,
-           rsi_organization = $2,
+           rsi_organization = NULL,
            last_rsi_sync = NOW()
-       WHERE id = $3`,
-      [rsiData.handle, rsiData.organization, userId]
+       WHERE id = $2`,
+      [rsiData.handle, userId]
     );
-
-    for (const ship of rsiData.ships) {
-      await pool.query(
-        `INSERT INTO user_ships (user_id, ship_name, manufacturer, type, pledge, data)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (user_id, ship_name) DO UPDATE
-         SET data = $6, updated_at = NOW()`,
-        [userId, ship.name, ship.manufacturer, ship.type, ship.pledge, JSON.stringify(ship)]
-      );
-    }
 
     res.json({
       success: true,
-      message: 'RSI account connected successfully',
+      message: 'RSI handle linked. Add your ships yourself in the Fleet section; we never import or scrape your RSI hangar.',
       data: {
         handle: rsiData.handle,
         organization: rsiData.organization,
-        shipsImported: rsiData.ships.length,
+        shipsImported: 0,
       },
     });
   } catch (error) {
+    if (error.status === 400) {
+      return res.status(400).json({ error: error.message });
+    }
     console.error('RSI connection error:', error);
-    res.status(500).json({ error: 'Failed to connect RSI account', details: error.message });
+    res.status(500).json({ error: 'Failed to link RSI handle' });
   }
 });
 
@@ -513,14 +463,12 @@ app.post('/api/rsi/sync', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'RSI account not connected' });
     }
 
-    const handle = userResult.rows[0].rsi_handle;
-    await rsiClient.syncUserData(handle);
-
+    // Nothing is fetched from RSI; this only marks the linked handle as checked.
     await pool.query('UPDATE users SET last_rsi_sync = NOW() WHERE id = $1', [userId]);
 
     res.json({
       success: true,
-      message: 'Data synced successfully',
+      message: 'Handle checked. Nothing is imported from RSI; your fleet is what you enter in the app.',
       timestamp: new Date().toISOString(),
     });
   } catch (error) {

@@ -40,7 +40,7 @@ final class DashboardViewModel: ObservableObject {
     func connectRSI(rsiHandle: String, auth: AuthViewModel) async {
         do {
             let response = try await api.connectRSI(rsiHandle: rsiHandle)
-            rsiResultMessage = "\(response.message)\nHandle: \(response.data.handle)\nOrg: \(response.data.organization)\nShips imported: \(response.data.shipsImported)"
+            rsiResultMessage = "\(response.message)\nHandle: \(response.data.handle)"
             showRSIResult = true
             await load(auth: auth)
         } catch APIError.unauthorized {
