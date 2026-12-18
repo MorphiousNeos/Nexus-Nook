@@ -1,7 +1,7 @@
 # Nexus Nook — Backend API
 
 Node/Express REST API for the Nexus Nook Star Citizen companion app. Provides
-JWT authentication, an RSI integration layer (currently mocked), ship data,
+JWT authentication, public RSI handle linking (no RSI data imported), ship data,
 user progress persistence, and server status. Backed by PostgreSQL with Redis
 caching.
 
@@ -42,9 +42,10 @@ that document is the source of truth the iOS and Android clients build against.
 
 ## Important notes
 
-- **RSI integration is a mock.** Star Citizen / RSI has no official public API.
-  The `RSIApiClient` returns canned data. Before any real launch, replace it
-  with a ToS-compliant data source and **do not** collect users' real RSI
-  account passwords through `/api/rsi/connect` until that integration exists.
+- **No RSI data is imported.** Star Citizen / RSI has no official public API.
+  `/api/rsi/connect` only validates and stores the user's public handle; it
+  imports no ships, organization or balance, and never asks for an RSI
+  password. Any future data source must be ToS-compliant (see
+  `docs/COMPLIANCE.md`).
 - Set a strong, random `JWT_SECRET` in production and lock `FRONTEND_URL` (CORS)
   to your real client origin(s).
