@@ -16,7 +16,7 @@ export type NavGroup = {
 
 /**
  * Destinations grouped by what a player is doing, not by when the feature was
- * built. Thirteen flat entries have no shape; three groups do.
+ * built. Fourteen flat entries have no shape; three groups do.
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -31,6 +31,7 @@ export const NAV_GROUPS: NavGroup[] = [
       '/blueprints',
       '/hauling',
       '/mining',
+      '/panel',
     ],
   },
   {
