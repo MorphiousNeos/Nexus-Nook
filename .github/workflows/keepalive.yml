@@ -48,6 +48,13 @@ jobs:
             fi
             sleep 15
           done
-          # Don't fail the run: a transient blip would otherwise send a failure
-          # notification every ten minutes. The log still records what happened.
-          echo "::error::API did not return 200 after 3 attempts."; exit 1
+          # HTTP 429 comes from the hosting edge, not the API: the server only
+          # rate-limits /api/ routes and never answers /health with 429. The
+          # host is up and saying "too many requests" (shared runner IPs), so
+          # record it as a warning instead of mailing a failure every time.
+          if [ "$code" = "429" ]; then
+            echo "::warning::Host answered 429 (rate limited at the edge); API not pinged this tick."
+            exit 0
+          fi
+          # Anything else (timeouts, 5xx) still fails, so a real outage shows up.
+          echo "::error::API did not return 200 after 3 attempts (last HTTP $code)."; exit 1
