@@ -26,11 +26,11 @@ permissions: {}
 jobs:
   ping:
     runs-on: ubuntu-latest
-    # Must exceed the worst-case retry budget below (3 x 90s plus two 15s
-    # sleeps is five minutes exactly). When the budget equals the timeout the
+    # Must exceed the worst-case retry budget below (5 x 90s plus five 15s
+    # sleeps is under nine minutes). When the budget equals the timeout the
     # runner kills the job mid-loop, and a timeout-killed job is reported as
     # "cancelled" — which reads like the old concurrency bug but is not one.
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - name: Ping the health endpoint
         env:
@@ -39,7 +39,9 @@ jobs:
         run: |
           # A sleeping instance can take ~60s to answer, so allow a generous
           # timeout and retry before giving up.
-          for attempt in 1 2 3; do
+          # Render's free tier can answer 429 while it wakes a sleeping
+          # instance, so allow more tries than the old three.
+          for attempt in 1 2 3 4 5; do
             code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 90 "$API_URL/health" || echo "000")
             echo "attempt $attempt -> HTTP $code"
             if [ "$code" = "200" ]; then
@@ -48,13 +50,13 @@ jobs:
             fi
             sleep 15
           done
-          # HTTP 429 comes from the hosting edge, not the API: the server only
-          # rate-limits /api/ routes and never answers /health with 429. The
-          # host is up and saying "too many requests" (shared runner IPs), so
-          # record it as a warning instead of mailing a failure every time.
+          # The API never answers /health with 429 (its rate limiter covers
+          # /api/ only), so a 429 here comes from the hosting edge, most likely
+          # while it wakes the instance. The host is up, so record a warning
+          # instead of mailing a failure.
           if [ "$code" = "429" ]; then
-            echo "::warning::Host answered 429 (rate limited at the edge); API not pinged this tick."
+            echo "::warning::Host still answered 429 on the last attempt; the API may still be waking."
             exit 0
           fi
           # Anything else (timeouts, 5xx) still fails, so a real outage shows up.
-          echo "::error::API did not return 200 after 3 attempts (last HTTP $code)."; exit 1
+          echo "::error::API did not return 200 after 5 attempts (last HTTP $code)."; exit 1
