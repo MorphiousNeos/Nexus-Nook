@@ -60,6 +60,12 @@ export const NAV_ITEMS: NavItem[] = [
     description: 'Run crew sessions, log the take, and split profits fairly.',
   },
   {
+    to: '/panel',
+    label: 'Ship Panel',
+    icon: '🎛️',
+    description: 'A full-screen touch console for the tablet or phone beside your rig.',
+  },
+  {
     to: '/news',
     label: 'News',
     icon: '📰',

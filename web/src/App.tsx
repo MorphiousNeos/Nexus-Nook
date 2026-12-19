@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { SessionProvider, useSession } from './SessionContext'
 import Footer from './components/Footer'
 import AppShell from './components/AppShell'
@@ -17,9 +17,13 @@ import OrgPage from './pages/app/OrgPage'
 import CommunityPage from './pages/app/CommunityPage'
 import ServersPage from './pages/app/ServersPage'
 import ProfilePage from './pages/app/ProfilePage'
+import ShipPanelPage from './pages/panel/ShipPanelPage'
 
 function Layout() {
   const { ready, state } = useSession()
+  const location = useLocation()
+  // The ship panel is a full-screen console: no footer under it.
+  const fullscreenRoute = Boolean(state) && location.pathname === '/panel'
 
   if (!ready) {
     return (
@@ -66,13 +70,15 @@ function Layout() {
               <Route path="servers" element={<ServersPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
+            {/* Outside the shell on purpose: the panel takes the whole screen. */}
+            <Route path="panel" element={<ShipPanelPage />} />
             <Route path="privacy" element={<PrivacyPage />} />
             {/* Unknown authed route → Overview */}
             <Route path="*" element={<Navigate to="/overview" replace />} />
           </Routes>
         )}
       </div>
-      <Footer />
+      {!fullscreenRoute && <Footer />}
     </div>
   )
 }
